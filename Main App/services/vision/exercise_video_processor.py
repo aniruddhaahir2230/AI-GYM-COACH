@@ -21,7 +21,8 @@ class VideoProcessorClass(VideoProcessorBase):
         self._latest_metrics = None
         self._exercise_type = "Squats"
 
-        model_path = os.path.join(os.getcwd(), "ml_models", "pose_landmarker_full.task")
+        app_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        model_path = os.path.join(app_dir, "ml_models", "pose_landmarker_full.task")
         base_option = python.BaseOptions(model_asset_path=model_path)
 
         options = vision.PoseLandmarkerOptions(
@@ -55,7 +56,11 @@ class VideoProcessorClass(VideoProcessorBase):
         
     def set_exercise(self, exercise_type):
         with self._lock:
-            self._exercise_type = exercise_type
+            if exercise_type != self._exercise_type:
+                detector = self._detectors.get(exercise_type)
+                if detector:
+                    detector.reset()
+                self._exercise_type = exercise_type
 
     def get_exercise(self):
         with self._lock:
@@ -196,7 +201,7 @@ class VideoProcessorClass(VideoProcessorBase):
 
         mp_image = mp.Image(
             image_format=mp.ImageFormat.SRGB,
-            data=cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
+            data=cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
         )
 
         self._frame_timestamps_ms += 30

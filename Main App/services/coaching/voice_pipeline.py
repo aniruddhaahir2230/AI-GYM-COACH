@@ -1,5 +1,6 @@
 import time
 import streamlit as st
+import logging
 
 
 class VoicePipeline:
@@ -77,8 +78,12 @@ class VoicePipeline:
             if now - self.last_spoken_at < 5:
                 return None
             
-        text = self.llm.give_feedback(event, issue)
-        voice = self.tts.speak(text)
+        try:
+            text = self.llm.give_feedback(event, issue)
+            voice = self.tts.speak(text)
+        except Exception as exc:
+            logging.getLogger(__name__).warning("Voice coaching unavailable: %s", exc)
+            return None
 
         self.last_spoken_at = now
 

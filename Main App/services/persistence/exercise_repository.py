@@ -1,13 +1,16 @@
 import sqlite3
+import os
 import streamlit as st
 from pathlib import Path
 
-_DB_PATH = str(Path(__file__).parent.parent.parent / "data.db")
+_DEFAULT_DB_PATH = Path(__file__).parent.parent.parent / "data.db"
+_DB_PATH = Path(os.environ.get("DATABASE_PATH", str(_DEFAULT_DB_PATH))).expanduser()
+_DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 
 @st.cache_resource
 def _get_connection() -> sqlite3.Connection:
-    conn = sqlite3.connect(_DB_PATH, check_same_thread=False)
+    conn = sqlite3.connect(str(_DB_PATH), check_same_thread=False)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -74,7 +77,7 @@ def add_exercise(user_id, exercise_name, reps, sets, time):
     with conn:
         existing = conn.execute("""
             SELECT * FROM exercises 
-            WHERE user_id = ? AND exercise_name = ? AND Date('created_at') = Date('now')
+            WHERE user_id = ? AND exercise_name = ? AND Date(created_at) = Date('now')
         """, (user_id, exercise_name)).fetchone()
 
         if existing:

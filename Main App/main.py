@@ -1,5 +1,6 @@
 import streamlit as st
 import os
+import json
 import time
 import pandas as pd
 from services.auth.login_wall import render_login_wall
@@ -18,6 +19,8 @@ from services.coaching.voice_pipeline import VoicePipeline, autoplay_audio
 
   
 def main():
+    app_dir = os.path.dirname(os.path.abspath(__file__))
+
     st.set_page_config(
         page_icon="🏋️‍♀️",
         page_title="AI Real-time GYM Coach",
@@ -25,8 +28,8 @@ def main():
         layout="centered"
     )
 
-    load_css(os.path.join(os.getcwd(), "static", "style.css"))
-    inject_local_font(os.path.join(os.getcwd(), "static", "AdobeClean.otf"), "AdobeClean")
+    load_css(os.path.join(app_dir, "static", "style.css"))
+    inject_local_font(os.path.join(app_dir, "static", "AdobeClean.otf"), "AdobeClean")
 
     init_db()
 
@@ -197,11 +200,22 @@ def main():
             unsafe_allow_html=True,
         )
     else:
+        rtc_configuration = {
+            "iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]
+        }
+
+        rtc_config_json = os.environ.get("RTC_ICE_SERVERS")
+        if rtc_config_json:
+            try:
+                rtc_configuration = {"iceServers": json.loads(rtc_config_json)}
+            except json.JSONDecodeError:
+                st.warning("Invalid RTC_ICE_SERVERS JSON. Using the default STUN configuration.")
+
         context = webrtc_streamer(
             key="exercise-analysis",
             mode=WebRtcMode.SENDRECV,
             video_processor_factory=VideoProcessorClass,
-            rtc_configuration={"iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]},
+            rtc_configuration=rtc_configuration,
             media_stream_constraints={
                 "video": True,
                 "audio": False

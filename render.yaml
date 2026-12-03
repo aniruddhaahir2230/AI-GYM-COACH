@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: ai-gym-coach
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /_stcore/health
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: RTC_ICE_SERVERS
+        sync: false
