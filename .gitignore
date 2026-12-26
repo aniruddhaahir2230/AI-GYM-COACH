@@ -13,5 +13,9 @@ Thumbs.db
 # Database
 Main App/data.db
 
+# Streamlit secrets
+.streamlit/secrets.toml
+Main App/.streamlit/secrets.toml
+
 # Logs
 *.log

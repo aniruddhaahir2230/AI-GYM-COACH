@@ -1,11 +1,13 @@
 import sqlite3
 import os
+import threading
 import streamlit as st
 from pathlib import Path
 
 _DEFAULT_DB_PATH = Path(__file__).parent.parent.parent / "data.db"
 _DB_PATH = Path(os.environ.get("DATABASE_PATH", str(_DEFAULT_DB_PATH))).expanduser()
 _DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+_DB_LOCK = threading.Lock()
 
 
 @st.cache_resource
@@ -18,7 +20,7 @@ def _get_connection() -> sqlite3.Connection:
 def init_db() -> None:
     conn = _get_connection()
 
-    with conn:
+    with _DB_LOCK, conn:
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS users (
@@ -46,20 +48,21 @@ def init_db() -> None:
 def get_user(username: str) -> sqlite3.Row:
     conn = _get_connection()
 
-    return conn.execute(
-        "SELECT * FROM users WHERE username = ?", (username,)
-    ).fetchone()
+    with _DB_LOCK:
+        return conn.execute(
+            "SELECT * FROM users WHERE username = ?", (username,)
+        ).fetchone()
 
 
 def create_user(username: str) -> sqlite3.Row:
     conn = _get_connection()
-    
-    with conn:
+
+    with _DB_LOCK, conn:
         conn.execute(
-            "INSERT INTO users (username) VALUES (?)", (username,)
+            "INSERT OR IGNORE INTO users (username) VALUES (?)", (username,)
         )
 
-    return get_user(username) 
+    return get_user(username)
 
 
 def get_or_create_user(username: str) -> sqlite3.Row:
@@ -67,14 +70,14 @@ def get_or_create_user(username: str) -> sqlite3.Row:
 
     if user is None:
         user = create_user(username)
-    
+
     return user
 
 
 def add_exercise(user_id, exercise_name, reps, sets, time):
     conn = _get_connection()
 
-    with conn:
+    with _DB_LOCK, conn:
         existing = conn.execute("""
             SELECT * FROM exercises 
             WHERE user_id = ? AND exercise_name = ? AND Date(created_at) = Date('now')
@@ -96,7 +99,8 @@ def add_exercise(user_id, exercise_name, reps, sets, time):
 def get_users_exercises(user_id):
     conn = _get_connection()
 
-    return conn.execute("""
-        SELECT * FROM exercises 
-        WHERE user_id = ?
-    """, (user_id,)).fetchall()
+    with _DB_LOCK:
+        return conn.execute("""
+            SELECT * FROM exercises 
+            WHERE user_id = ?
+        """, (user_id,)).fetchall()

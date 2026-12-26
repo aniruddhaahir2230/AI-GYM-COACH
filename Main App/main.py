@@ -39,17 +39,23 @@ def main():
     initial_session_defaults()
 
     if "voice_pipeline" not in st.session_state:
-        try:
-            api_key = os.environ.get("GROQ_API_KEY", "")
+        api_key = os.environ.get("GROQ_API_KEY", "")
 
-            if not api_key and hasattr(st, "secrets") and "GROQ_API_KEY" in st.secrets:
-                api_key = st.secrets["GROQ_API_KEY"]
-            
-            groq_client = Groq(api_key=api_key)
-            llm_coach = LLMCoach(groq_client)
-            tts = TextToSpeech()
-            st.session_state.voice_pipeline = VoicePipeline(llm_coach, tts)
-        except Exception as e:
+        if not api_key:
+            try:
+                api_key = st.secrets.get("GROQ_API_KEY", "")
+            except Exception:
+                api_key = ""
+
+        if api_key:
+            try:
+                groq_client = Groq(api_key=api_key)
+                llm_coach = LLMCoach(groq_client)
+                tts = TextToSpeech()
+                st.session_state.voice_pipeline = VoicePipeline(llm_coach, tts)
+            except Exception:
+                st.session_state.voice_pipeline = None
+        else:
             st.session_state.voice_pipeline = None
 
     workout_started = st.session_state.get("workout_started", False)
@@ -80,9 +86,14 @@ def main():
                 st.session_state.target_sets = int(plan_sets)
                 st.session_state.reps_per_set = int(plan_reps)
                 st.session_state.reps = 0
+                st.session_state.sets_completed = 0
+                st.session_state.current_set_reps = 0
+                st.session_state.workout_completed = False
                 st.session_state.workout_started = True
                 st.session_state.set_cycle_started_at = time.time()
                 st.session_state.last_saved_sets_completed = 0
+                st.session_state.coach_feedback = None
+                st.session_state.audio_to_play = None
 
                 if st.session_state.voice_pipeline:
                     result = st.session_state.voice_pipeline.process_event(
@@ -204,12 +215,21 @@ def main():
             "iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]
         }
 
-        rtc_config_json = os.environ.get("RTC_ICE_SERVERS")
-        if rtc_config_json:
+        rtc_config_raw = os.environ.get("RTC_ICE_SERVERS")
+        if not rtc_config_raw:
             try:
-                rtc_configuration = {"iceServers": json.loads(rtc_config_json)}
-            except json.JSONDecodeError:
-                st.warning("Invalid RTC_ICE_SERVERS JSON. Using the default STUN configuration.")
+                rtc_config_raw = st.secrets.get("RTC_ICE_SERVERS")
+            except Exception:
+                rtc_config_raw = None
+
+        if rtc_config_raw:
+            if isinstance(rtc_config_raw, list):
+                rtc_configuration = {"iceServers": rtc_config_raw}
+            else:
+                try:
+                    rtc_configuration = {"iceServers": json.loads(rtc_config_raw)}
+                except (TypeError, json.JSONDecodeError):
+                    st.warning("Invalid RTC_ICE_SERVERS JSON. Using the default STUN configuration.")
 
         context = webrtc_streamer(
             key="exercise-analysis",
