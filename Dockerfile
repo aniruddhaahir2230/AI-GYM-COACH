@@ -20,7 +20,7 @@ COPY requirements.txt ./requirements.txt
 RUN python -m pip install --upgrade pip \
     && pip install --no-cache-dir -r requirements.txt
 
-COPY "Main App" ./app
+COPY ["Main App", "./app"]
 WORKDIR /app/app
 
 RUN mkdir -p /data
