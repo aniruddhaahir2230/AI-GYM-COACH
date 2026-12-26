@@ -20,9 +20,8 @@ Render persistent disk mounted at `/data` if workout history must survive deploy
 ## Run locally
 
 ```powershell
-cd "Main App"
 python -m pip install -r requirements.txt
-streamlit run main.py
+streamlit run app.py
 ```
 
 Set `GROQ_API_KEY` in the environment or in `Main App/.streamlit/secrets.toml` to enable
